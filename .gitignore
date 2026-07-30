@@ -1,0 +1,35 @@
+# === Archivos temporales PHP ===
+*.log
+*.tmp
+*.bak
+*.swp
+
+# === Archivos de entorno y configuración sensible ===
+.env
+.env.local
+
+# === Datos subidos o importados temporalmente ===
+/database/_temp_preview_*.csv
+/database/*.csv  # Si quieres mantener el schema.sql, usa el ! de abajo
+!/database/schema.sql
+
+# === Datos de sesión/cache ===
+session/*
+!session/.gitkeep
+
+# === Editor / IDE ===
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace
+.DS_Store
+Thumbs.db
+
+# === XAMPP / logs locales ===
+xampp/
+apache/logs/
+mysql/data/
+
+# === Backup SQL locales (no subir backups de BD) ===
+*.sql
+!/database/schema.sql  # Solo se permite el schema inicial
