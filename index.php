@@ -25,6 +25,7 @@ $result = [
     'brand' => null,
     'model' => null,
     'variant' => null,
+    'analyzer' => null,
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -79,6 +80,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $result['error'] .= ' Detalle: ' . $exception->getMessage();
                 }
             }
+        }
+
+        if ($result['tac'] !== null) {
+            $result['analyzer'] = analyzeImei($imei, $result['brand'], $result['model']);
         }
     }
 
@@ -205,6 +210,56 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
                     </p>
                 </article>
             </section>
+
+            <?php if ($result['analyzer'] !== null): ?>
+                <section class="card analyzer-card">
+                    <div class="analyzer-header">
+                        <h2>IMEI Analyzer</h2>
+                    </div>
+
+                    <div class="analyzer-imei-row">
+                        <span class="analyzer-imei-label">IMEI:</span>
+                        <div class="analyzer-imei-box">
+                            <span class="imei-chunk tac6"><?= escape($result['analyzer']['tac6']); ?></span><span class="imei-chunk fac2"><?= escape($result['analyzer']['fac2']); ?></span><span class="imei-chunk snr6"><?= escape($result['analyzer']['snr6']); ?></span><span class="imei-chunk sp1"><?= escape($result['analyzer']['sp1']); ?></span>
+                        </div>
+                    </div>
+
+                    <div class="analyzer-table">
+                        <div class="analyzer-row">
+                            <span class="analyzer-key">Phone type:</span>
+                            <span class="analyzer-phone-type"><?= escape($result['analyzer']['phone_type']); ?></span>
+                        </div>
+                        <div class="analyzer-row">
+                            <span class="analyzer-key">TAC - Type Approval Code:</span>
+                            <div class="analyzer-value-block">
+                                <span class="analyzer-value tac6-box"><?= escape($result['analyzer']['tac6']); ?></span>
+                                <span class="analyzer-value-fill tac6-fill"></span>
+                            </div>
+                        </div>
+                        <div class="analyzer-row">
+                            <span class="analyzer-key">FAC - Final Assembly Code:</span>
+                            <div class="analyzer-value-block">
+                                <span class="analyzer-value fac2-box"><?= escape($result['analyzer']['fac2']); ?></span>
+                                <span class="analyzer-value-fill fac2-fill"></span>
+                            </div>
+                        </div>
+                        <div class="analyzer-row">
+                            <span class="analyzer-key">SNR - Serial Number:</span>
+                            <div class="analyzer-value-block">
+                                <span class="analyzer-value snr6-box"><?= escape($result['analyzer']['snr6']); ?></span>
+                                <span class="analyzer-value-fill snr6-fill"></span>
+                            </div>
+                        </div>
+                        <div class="analyzer-row">
+                            <span class="analyzer-key">SP&nbsp;&nbsp;&nbsp;- Spare:</span>
+                            <div class="analyzer-value-block">
+                                <span class="analyzer-value sp1-box"><?= escape($result['analyzer']['sp1']); ?></span>
+                                <span class="analyzer-value-fill sp1-fill"></span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            <?php endif; ?>
 
             <section class="card">
                 <h3>Historial reciente</h3>

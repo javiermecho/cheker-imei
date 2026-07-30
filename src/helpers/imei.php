@@ -65,3 +65,40 @@ function escape(?string $value): string
 {
     return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
 }
+
+function analyzeImei(string $imei, ?string $brand = null, ?string $model = null): array
+{
+    $clean = sanitizeImeiInput($imei);
+    $isValid = imeiHasValidLength($clean) && isValidImei($clean);
+
+    $tac6 = '';
+    $fac2 = '';
+    $snr6 = '';
+    $sp1  = '';
+    $tac8 = '';
+
+    if (imeiHasValidLength($clean)) {
+        $tac6 = substr($clean, 0, 6);
+        $fac2 = substr($clean, 6, 2);
+        $snr6 = substr($clean, 8, 6);
+        $sp1  = substr($clean, 14, 1);
+        $tac8 = substr($clean, 0, 8);
+    }
+
+    if ($brand !== null && trim($brand) !== '') {
+        $phoneType = trim($brand) . ($model !== null && trim($model) !== '' ? ' ' . trim($model) : '');
+    } else {
+        $phoneType = 'Unknown';
+    }
+
+    return [
+        'clean'       => $clean,
+        'is_valid'    => $isValid,
+        'phone_type'  => $phoneType,
+        'tac6'        => $tac6,
+        'fac2'        => $fac2,
+        'snr6'        => $snr6,
+        'sp1'         => $sp1,
+        'tac8'        => $tac8,
+    ];
+}
