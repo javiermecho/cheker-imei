@@ -10,9 +10,24 @@ require_once __DIR__ . '/src/helpers/session_history.php';
 require_once __DIR__ . '/src/repositories/tac_repository.php';
 
 $config = appConfig();
-$historyLimit = (int) ($config['app']['history_limit'] ?? 5);
+$historyLimit = (int) ($config['app']['history_limit'] ?? 50);
 
 $rawImei = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    $genParam = isset($_GET['gen']) ? trim((string) $_GET['gen']) : '';
+    $baseParam = isset($_GET['base']) ? trim((string) $_GET['base']) : '';
+    $modeParam = isset($_GET['mode']) ? trim((string) $_GET['mode']) : 'random';
+    if ($genParam !== '' && $baseParam !== '') {
+        $baseClean = sanitizeImeiInput($baseParam);
+        if (strlen($baseClean) >= 8) {
+            $variant = generateVariantImei($baseClean, $modeParam);
+            if ($variant !== null) {
+                $rawImei = $variant;
+            }
+        }
+    }
+}
 
 $result = [
     'submitted' => false,
@@ -125,28 +140,20 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
 <body>
     <main class="page">
         <div class="container">
-            <section class="hero">
-                <span class="eyebrow">Consulta de TAC</span>
-                <h1>Consulta Marca y Modelo por IMEI</h1>
-                <p class="lead">
-                    Valida el IMEI y consulta la marca y modelo usando tu base de datos de TACs.
-                </p>
-            </section>
-
-            <section class="grid">
-                <article class="card">
-                    <h2>Ingresar IMEI</h2>
-                    <p class="hint">Usa un IMEI de 15 dígitos. El sistema filtra caracteres no numéricos y valida la longitud.</p>
+            <section class="card master-card">
+                <div class="section-block">
+                    <h2 class="card-title">Ingresar IMEI</h2>
+                    <p class="form-lead">Usa un IMEI de 15 dígitos. El sistema filtra caracteres no numéricos y valida la longitud.</p>
 
                     <form method="post" action="" novalidate>
                         <label class="field-label" for="imei">
-                            <span>IMEI</span>
+                            <span class="field-label-text">IMEI</span>
                             <span class="field-help" data-imei-counter>0/15</span>
                         </label>
 
                         <div class="input-row">
                             <input
-                                class="input"
+                                class="input input-pill"
                                 id="imei"
                                 name="imei"
                                 type="text"
@@ -157,22 +164,56 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
                                 value="<?= escape($rawImei); ?>"
                                 data-imei-input
                                 required>
-                            <button class="button" type="submit">Consultar</button>
+                            <button class="button button-pill" type="submit">Consultar</button>
                         </div>
 
                         <p class="microcopy">La consulta usa los primeros 8 dígitos del IMEI (TAC) para buscar la información.</p>
                     </form>
-                    <p style="margin-top: 20px; display: flex; gap: 20px; flex-wrap: wrap;">
-                        <a href="add_device.php">➕ Agregar dispositivo</a>
-                        <a href="import.php">📥 Importar CSV</a>
-                        <a href="browse.php">📂 Explorar catálogo completo</a>
-                    </p>
-                </article>
 
-                <article class="card" aria-live="polite">
-                    <div class="result-header">
-                        <h2>Resultado</h2>
-                        <span class="badge <?= escape($badgeClass); ?>"><?= escape($result['status_label']); ?></span>
+                    <p class="quick-links">
+                        <a href="add_device.php">Agregar dispositivo</a>
+                        <span class="dot-sep"></span>
+                        <a href="import.php">Importar CSV</a>
+                        <span class="dot-sep"></span>
+                        <a href="browse.php">Explorar catálogo completo</a>
+                        <span class="dot-sep"></span>
+                        <a href="history.php">📋 Ver historial</a>
+                    </p>
+                </div>
+
+                <div class="section-divider"></div>
+
+                <div class="section-block result-block" aria-live="polite">
+                    <div class="result-top">
+                        <div class="result-top-left">
+                            <h2 class="card-title">Resultado</h2>
+                            <span class="badge badge-pill <?= escape($badgeClass); ?>"><?= escape($result['status_label']); ?></span>
+                        </div>
+                        <div class="chips-row">
+                            <?php if ($result['analyzer'] !== null): ?>
+                                <div class="chip">
+                                    <span class="chip-label">TAC</span>
+                                    <span class="chip-value"><?= escape($result['analyzer']['tac8']); ?></span>
+                                </div>
+                                <div class="chip">
+                                    <span class="chip-label">FAC</span>
+                                    <span class="chip-value"><?= escape($result['analyzer']['fac2']); ?></span>
+                                </div>
+                                <div class="chip">
+                                    <span class="chip-label">SNR</span>
+                                    <span class="chip-value"><?= escape($result['analyzer']['snr6']); ?></span>
+                                </div>
+                                <div class="chip">
+                                    <span class="chip-label">SP</span>
+                                    <span class="chip-value"><?= escape($result['analyzer']['sp1']); ?></span>
+                                </div>
+                            <?php else: ?>
+                                <div class="chip chip-muted"><span class="chip-label">TAC</span><span class="chip-value">—</span></div>
+                                <div class="chip chip-muted"><span class="chip-label">FAC</span><span class="chip-value">—</span></div>
+                                <div class="chip chip-muted"><span class="chip-label">SNR</span><span class="chip-value">—</span></div>
+                                <div class="chip chip-muted"><span class="chip-label">SP</span><span class="chip-value">—</span></div>
+                            <?php endif; ?>
+                        </div>
                     </div>
 
                     <p class="status-message"><?= escape($result['message']); ?></p>
@@ -181,109 +222,51 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
                         <div class="notice"><?= escape($result['error']); ?></div>
                     <?php endif; ?>
 
-                    <div class="result-grid">
-                        <div class="data-item">
-                            <span class="data-label">TAC</span>
-                            <span class="data-value"><?= escape($tacValue); ?></span>
+                    <div class="specs-row">
+                        <div class="spec-card">
+                            <span class="spec-label">Marca</span>
+                            <span class="spec-value"><?= escape($brandValue); ?></span>
                         </div>
-
-                        <div class="data-item">
-                            <span class="data-label">Marca</span>
-                            <span class="data-value"><?= escape($brandValue); ?></span>
+                        <div class="spec-card">
+                            <span class="spec-label">Modelo</span>
+                            <span class="spec-value"><?= escape($modelValue); ?></span>
                         </div>
-
-                        <div class="data-item">
-                            <span class="data-label">Modelo</span>
-                            <span class="data-value"><?= escape($modelValue); ?></span>
-                        </div>
-
-                        <?php if ($variantValue && $variantValue !== 'No informada' && $variantValue !== 'Pendiente'): ?>
-                            <div class="data-item">
-                                <span class="data-label">Variante</span>
-                                <span class="data-value"><?= escape($variantValue); ?></span>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-
-                    <p class="legend">
-                        Consejo: si no hay coincidencias, puedes usar <a href="browse.php">Explorar catálogo</a> para buscar por marca/modelo o agregar el dispositivo manualmente.
-                    </p>
-                </article>
-            </section>
-
-            <?php if ($result['analyzer'] !== null): ?>
-                <section class="card analyzer-card">
-                    <div class="analyzer-header">
-                        <h2>IMEI Analyzer</h2>
-                    </div>
-
-                    <div class="analyzer-imei-row">
-                        <span class="analyzer-imei-label">IMEI:</span>
-                        <div class="analyzer-imei-box">
-                            <span class="imei-chunk tac6"><?= escape($result['analyzer']['tac6']); ?></span><span class="imei-chunk fac2"><?= escape($result['analyzer']['fac2']); ?></span><span class="imei-chunk snr6"><?= escape($result['analyzer']['snr6']); ?></span><span class="imei-chunk sp1"><?= escape($result['analyzer']['sp1']); ?></span>
+                        <div class="spec-card">
+                            <span class="spec-label">Variante</span>
+                            <span class="spec-value"><?= escape($variantValue); ?></span>
                         </div>
                     </div>
 
-                    <div class="analyzer-table">
-                        <div class="analyzer-row">
-                            <span class="analyzer-key">Phone type:</span>
-                            <span class="analyzer-phone-type"><?= escape($result['analyzer']['phone_type']); ?></span>
+                    <?php if ($result['submitted'] && $result['is_valid_imei']): ?>
+                        <?php
+                        $seedTac8  = $result['analyzer']['tac8'] ?? null;
+                        $seedValue = '';
+                        if ($seedTac8 !== null) {
+                            $seedValue = $seedTac8 . ($result['analyzer']['fac2'] ?? '00') . ($result['analyzer']['snr6'] ?? '000000');
+                        } elseif ($result['tac'] !== null) {
+                            $seedValue = $result['tac'] . '00000000';
+                        }
+                        ?>
+                        <div class="gen-row gen-row-dashed gen-row-alt gen-row-responsive" data-gen-row>
+                            <span class="gen-label-inline">¿Otro IMEI válido con este mismo modelo?</span>
+                            <button type="button"
+                                class="chip chip-btn chip-btn-micro"
+                                data-gen-mode="random"
+                                data-base-source="seed"
+                                data-base-seed="<?= escape($seedValue); ?>"
+                                title="Mismo TAC, serial aleatorio. No modifica tu IMEI.">
+                                🎲 <span>Aleatorio</span>
+                            </button>
+                            <span class="generated-imei-text" data-gen-result>—</span>
+                            <button type="button"
+                                class="btn-micro-azul"
+                                data-consult-generated
+                                title="Consultar este IMEI">
+                                Consultar
+                            </button>
                         </div>
-                        <div class="analyzer-row">
-                            <span class="analyzer-key">TAC - Type Approval Code:</span>
-                            <div class="analyzer-value-block">
-                                <span class="analyzer-value tac6-box"><?= escape($result['analyzer']['tac6']); ?></span>
-                                <span class="analyzer-value-fill tac6-fill"></span>
-                            </div>
-                        </div>
-                        <div class="analyzer-row">
-                            <span class="analyzer-key">FAC - Final Assembly Code:</span>
-                            <div class="analyzer-value-block">
-                                <span class="analyzer-value fac2-box"><?= escape($result['analyzer']['fac2']); ?></span>
-                                <span class="analyzer-value-fill fac2-fill"></span>
-                            </div>
-                        </div>
-                        <div class="analyzer-row">
-                            <span class="analyzer-key">SNR - Serial Number:</span>
-                            <div class="analyzer-value-block">
-                                <span class="analyzer-value snr6-box"><?= escape($result['analyzer']['snr6']); ?></span>
-                                <span class="analyzer-value-fill snr6-fill"></span>
-                            </div>
-                        </div>
-                        <div class="analyzer-row">
-                            <span class="analyzer-key">SP&nbsp;&nbsp;&nbsp;- Spare:</span>
-                            <div class="analyzer-value-block">
-                                <span class="analyzer-value sp1-box"><?= escape($result['analyzer']['sp1']); ?></span>
-                                <span class="analyzer-value-fill sp1-fill"></span>
-                            </div>
-                        </div>
-                    </div>
-                </section>
-            <?php endif; ?>
-
-            <section class="card">
-                <h3>Historial reciente</h3>
-                <p class="hint">Se guarda en la sesión del navegador y no requiere una tabla adicional.</p>
-
-                <?php if ($historyItems === []): ?>
-                    <p class="status-message">Todavía no hay búsquedas en esta sesión.</p>
-                <?php else: ?>
-                    <div class="history-list">
-                        <?php foreach ($historyItems as $item): ?>
-                            <article class="history-item">
-                                <div class="history-top">
-                                    <span class="history-title"><?= escape($item['imei_masked']); ?></span>
-                                    <span class="history-time"><?= escape($item['searched_at']); ?></span>
-                                </div>
-                                <div class="history-meta">
-                                    <span>Estado: <?= escape($item['status']); ?></span>
-                                    <span>TAC: <?= escape($item['tac']); ?></span>
-                                    <span><?= escape($item['brand']); ?> / <?= escape($item['model']); ?></span>
-                                </div>
-                            </article>
-                        <?php endforeach; ?>
-                    </div>
-                <?php endif; ?>
+                    <?php endif; ?>
+                </div>
             </section>
         </div>
     </main>
