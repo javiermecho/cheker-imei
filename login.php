@@ -3,8 +3,38 @@
 declare(strict_types=1);
 session_start();
 
+// DOUBLE REQUIRE SAFE + FALLBACK INLINE isDevEnvironment (Hostinger versiones viejas helpers cache OPcache)
+require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/helpers/auth.php';
+require_once __DIR__ . '/src/helpers/auth.php';
+
+if (!function_exists('isDevEnvironment')) {
+    function isDevEnvironment(): bool
+    {
+        $localhost = in_array(strtolower($_SERVER['HTTP_HOST'] ?? ''), ['localhost', '127.0.0.1', 'localhost:8080', 'localhost:8000'], true);
+        if ($localhost) return true;
+        if (function_exists('appConfig')) {
+            try {
+                $cfg = appConfig();
+                $env = $cfg['app']['environment'] ?? 'prod';
+                return strtolower(trim((string)$env)) !== 'prod' && strtolower(trim((string)$env)) !== 'production';
+            } catch (Throwable $e) {
+                unset($e);
+            }
+        }
+        return false;
+    }
+}
+if (!function_exists('appConfig')) {
+    function appConfig(): array
+    {
+        static $cfg = null;
+        if ($cfg !== null) return $cfg;
+        $cfg = require __DIR__ . '/config/config.php';
+        return is_array($cfg) ? $cfg : [];
+    }
+}
 
 if (isLoggedIn()) {
     header('Location: index.php');
@@ -110,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
         })();
     </script>
     <?php endif; ?>
-    <link rel="stylesheet" href="assets/css/styles.css?v=27">
+    <link rel="stylesheet" href="assets/css/styles.css?v=28">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -328,6 +358,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=27"></script>
+    <script src="assets/js/app.js?v=28"></script>
 </body>
 </html>

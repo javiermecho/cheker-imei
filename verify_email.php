@@ -93,7 +93,7 @@ if ($email !== '' && $error === null && $success === null) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Verificar Email</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=27">
+    <link rel="stylesheet" href="assets/css/styles.css?v=28">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -364,7 +364,7 @@ if ($email !== '' && $error === null && $success === null) {
         }
     })();
     </script>
-    <script src="assets/js/app.js?v=27"></script>
+    <script src="assets/js/app.js?v=28"></script>
 </body>
 
 </html>

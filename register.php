@@ -37,8 +37,46 @@ register_shutdown_function(function () {
 
 session_start();
 
+// ============================================================
+//  DOUBLE REQUIRE SAFE: asegura que cargue config aunque esté
+//  desincronizado el cache de PHP OPCache en Hostinger.
+// ============================================================
+require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/helpers/auth.php';
+require_once __DIR__ . '/src/helpers/auth.php';
+
+// ============================================================
+//  FALLBACK INLINE: isDevEnvironment() por si el config.php en
+//  Hostinger es VIEJO y no tiene la funcion definida.
+//  (Asi no dependemos de que hayan subido config.php actualizado).
+// ============================================================
+if (!function_exists('isDevEnvironment')) {
+    function isDevEnvironment(): bool
+    {
+        $localhost = in_array(strtolower($_SERVER['HTTP_HOST'] ?? ''), ['localhost', '127.0.0.1', 'localhost:8080', 'localhost:8000'], true);
+        if ($localhost) return true;
+        if (function_exists('appConfig')) {
+            try {
+                $cfg = appConfig();
+                $env = $cfg['app']['environment'] ?? 'prod';
+                return strtolower(trim((string)$env)) !== 'prod' && strtolower(trim((string)$env)) !== 'production';
+            } catch (Throwable $e) {
+                unset($e);
+            }
+        }
+        return false;
+    }
+}
+if (!function_exists('appConfig')) {
+    function appConfig(): array
+    {
+        static $cfg = null;
+        if ($cfg !== null) return $cfg;
+        $cfg = require __DIR__ . '/config/config.php';
+        return is_array($cfg) ? $cfg : [];
+    }
+}
 
 // Helper mb_strlen SAFE (Hostinger a veces no tiene mbstring)
 if (!function_exists('safe_mb_strlen')) {
@@ -184,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         })();
     </script>
     <?php endif; ?>
-    <link rel="stylesheet" href="assets/css/styles.css?v=27">
+    <link rel="stylesheet" href="assets/css/styles.css?v=28">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -538,7 +576,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=27"></script>
+    <script src="assets/js/app.js?v=28"></script>
 </body>
 
 </html>
