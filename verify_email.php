@@ -17,6 +17,14 @@ if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
 
 $pdo = getPdo();
 
+// Leer flash de bienvenida si viene de register.php
+$flashRegisterOk = null;
+if (session_status() === PHP_SESSION_NONE) session_start();
+if (!empty($_SESSION['flash_register_success'])) {
+    $flashRegisterOk = (string)$_SESSION['flash_register_success'];
+    unset($_SESSION['flash_register_success']);
+}
+
 // 1) Reenviar código? POST accion=resend
 $debugCode = null;
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend' && $email !== '') {
@@ -85,7 +93,7 @@ if ($email !== '' && $error === null && $success === null) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Verificar Email</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=24">
+    <link rel="stylesheet" href="assets/css/styles.css?v=25">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -200,6 +208,13 @@ if ($email !== '' && $error === null && $success === null) {
                 <p class="form-lead" style="text-align:center;">
                     Para activar tu cuenta FULLCELUS, revisá tu correo electrónico e ingresá el código de 6 dígitos que enviamos.
                 </p>
+
+                <?php if ($flashRegisterOk): ?>
+                    <div class="notice" style="background: rgba(34,197,94,0.14); color: #14532d; border: 2px solid #22c55e; margin-bottom: 20px; text-align: left; border-radius: 14px; padding: 14px 18px;">
+                        <div style="font-weight: 900; font-size: 1rem; margin-bottom: 4px;">✅ Cuenta creada correctamente</div>
+                        <?= htmlspecialchars($flashRegisterOk) ?>
+                    </div>
+                <?php endif; ?>
 
                 <?php if ($email !== ''): ?>
                     <div class="email-box-display">
@@ -349,7 +364,7 @@ if ($email !== '' && $error === null && $success === null) {
         }
     })();
     </script>
-    <script src="assets/js/app.js?v=24"></script>
+    <script src="assets/js/app.js?v=25"></script>
 </body>
 
 </html>

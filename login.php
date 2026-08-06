@@ -62,6 +62,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
                 }
             }
         }
+        // 🚩 REDIRECCIÓN INMEDIATA PHP a verify_email (no depende JS ni caché)
+        $redirectVerify = 'verify_email.php?email=' . urlencode($unverifiedEmail);
+        if ($debugCode && !str_contains($redirectVerify, 'debug_code=')) {
+            $redirectVerify .= '&debug_code=' . urlencode($debugCode);
+        }
+        if (!headers_sent()) {
+            header('Location: ' . $redirectVerify, true, 302);
+            exit;
+        }
+        // Fallback raro: solo se llega acá si los headers ya fueron enviados.
     } else {
         $error = $result['message'] ?? 'Email o contraseña incorrectos.';
     }
@@ -73,7 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Iniciar Sesión</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=24">
+    <link rel="stylesheet" href="assets/css/styles.css?v=25">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -291,6 +301,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=24"></script>
+    <script src="assets/js/app.js?v=25"></script>
 </body>
 </html>

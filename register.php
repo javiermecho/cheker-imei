@@ -56,6 +56,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!empty($result['success'])) {
             $success = $result['message'] ?? 'Registro exitoso.';
             $redirectUrl = 'verify_email.php?email=' . urlencode($email);
+            // MODO DEV: inyectamos el debug_code en la URL si existe
+            $debugCodeForUrl = null;
+            if (isDevEnvironment() && !empty($result['debug_code'])) {
+                $debugCodeForUrl = (string)$result['debug_code'];
+            }
+            if ($debugCodeForUrl && !str_contains($redirectUrl, 'debug_code=')) {
+                $redirectUrl .= '&debug_code=' . urlencode($debugCodeForUrl);
+            }
+            // Guardamos un flash para que verify_email lo muestre arriba
+            if (!empty($success)) {
+                if (session_status() === PHP_SESSION_NONE) session_start();
+                $_SESSION['flash_register_success'] = $success;
+            }
+            // 🚩 REDIRECCIÓN INMEDIATA PHP (no depende de JS ni caché HTML)
+            if (!headers_sent()) {
+                header('Location: ' . $redirectUrl, true, 302);
+                exit;
+            }
+            // Fallback raro: si ya hubo headers enviados, renderiza el HTML verde con JS fallback.
         } else {
             $error = $result['message'] ?? 'El email ya está registrado o hubo un error.';
         }
@@ -69,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Crear Cuenta</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=24">
+    <link rel="stylesheet" href="assets/css/styles.css?v=25">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -423,7 +442,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=24"></script>
+    <script src="assets/js/app.js?v=25"></script>
 </body>
 
 </html>

@@ -116,7 +116,7 @@ function escape($s): string
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Panel de Administración</title>
     <meta name="robots" content="noindex,nofollow">
-    <link rel="stylesheet" href="assets/css/styles.css?v=24">
+    <link rel="stylesheet" href="assets/css/styles.css?v=25">
     <script>
         // Anti FOUC Dark Mode
         (function () {
@@ -344,7 +344,7 @@ function escape($s): string
         </section>
     </main>
 
-    <script src="assets/js/app.js?v=24"></script>
+    <script src="assets/js/app.js?v=25"></script>
 </body>
 
 </html>
