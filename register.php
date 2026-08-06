@@ -1,10 +1,62 @@
 <?php
 
 declare(strict_types=1);
+
+// 🩺 GLOBAL TRY/CATCH: en vez de pantalla blanca HTTP ERROR 500,
+// mostramos el error REAL para debuggear rápido en producción.
+// Sacar esto cuando todo sea 100% estable.
+set_error_handler(function ($severity, $message, $file, $line) {
+    if (!(error_reporting() & $severity)) return;
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        if (headers_sent()) {
+            echo '<div style="margin:24px; padding:18px 20px; border-radius:14px; background:#fef2f2; border:2px solid #ef4444; color:#7f1d1d; font-family:Arial,system-ui,sans-serif;">
+                <div style="font-weight:900; font-size:1rem; margin-bottom:8px;">❌ Error fatal (PHP shutdown)</div>
+                <div style="font-family:Consolas,monospace; background:white; padding:10px 12px; border-radius:8px; white-space:pre-wrap; word-break:break-word;">'
+                . htmlspecialchars($err['message']) . "\n\nFile: " . htmlspecialchars($err['file']) . " · Linea: " . (int)$err['line'] .
+                '</div></div>';
+        } else {
+            header($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1', true, 200);
+            header('Content-Type: text/html; charset=UTF-8');
+            echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Error</title></head>
+            <body style="background:#f8fafc; margin:0; padding:24px;">
+            <div style="max-width:760px; margin:0 auto; padding:18px 20px; border-radius:14px; background:#fef2f2; border:2px solid #ef4444; color:#7f1d1d; font-family:Arial,system-ui,sans-serif;">
+                <div style="font-weight:900; font-size:1.1rem; margin-bottom:8px;">❌ Error fatal en registro</div>
+                <div style="font-family:Consolas,monospace; background:white; padding:10px 12px; border-radius:8px; white-space:pre-wrap; word-break:break-word;">'
+                . htmlspecialchars($err['message']) . "\n\nFile: " . htmlspecialchars($err['file']) . " · Linea: " . (int)$err['line'] .
+                '</div>
+                <div style="margin-top:14px;"><a href="register.php" style="display:inline-block; background:#0f5f8c; color:white; padding:8px 16px; border-radius:999px; text-decoration:none; font-weight:700;">← Volver a registro</a></div>
+            </div></body></html>';
+        }
+    }
+});
+
 session_start();
 
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/helpers/auth.php';
+
+// Helper mb_strlen SAFE (Hostinger a veces no tiene mbstring)
+if (!function_exists('safe_mb_strlen')) {
+    function safe_mb_strlen(?string $s): int
+    {
+        $s = (string)$s;
+        if (function_exists('mb_strlen')) {
+            return mb_strlen($s, 'UTF-8');
+        }
+        return strlen($s);
+    }
+}
+if (!function_exists('safe_mb_trim')) {
+    function safe_mb_trim(?string $s): string
+    {
+        return trim((string)$s);
+    }
+}
 
 if (isLoggedIn()) {
     header('Location: index.php');
@@ -25,59 +77,67 @@ $defaults = [
 ];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $password = $_POST['password'] ?? '';
-    $confirm = $_POST['confirm_password'] ?? '';
-    $email = trim($defaults['email']);
+    try {
+        $password = $_POST['password'] ?? '';
+        $confirm = $_POST['confirm_password'] ?? '';
+        $email = trim($defaults['email']);
 
-    $nombreOk = mb_strlen(trim($defaults['nombre'])) >= 2;
-    $apellidoOk = mb_strlen(trim($defaults['apellido'])) >= 2;
-    $paisOk = mb_strlen(trim($defaults['pais'])) >= 2;
-    $ciudadOk = mb_strlen(trim($defaults['ciudad'])) >= 2;
-    $celOk = mb_strlen(preg_replace('/[^\d]/', '', (string)$defaults['celular'] ?? '')) >= 7;
+        $nombreOk = safe_mb_strlen(safe_mb_trim($defaults['nombre'])) >= 2;
+        $apellidoOk = safe_mb_strlen(safe_mb_trim($defaults['apellido'])) >= 2;
+        $paisOk = safe_mb_strlen(safe_mb_trim($defaults['pais'])) >= 2;
+        $ciudadOk = safe_mb_strlen(safe_mb_trim($defaults['ciudad'])) >= 2;
+        $celClean = function_exists('preg_replace')
+            ? preg_replace('/[^\d]/', '', (string)$defaults['celular'] ?? '')
+            : str_replace(['+', '-', ' ', '(', ')', '.', ','], '', (string)$defaults['celular'] ?? '');
+        $celOk = safe_mb_strlen((string)$celClean) >= 7;
 
-    if ($password !== $confirm) {
-        $error = 'Las contraseñas no coinciden.';
-    } elseif (strlen($password) < 6) {
-        $error = 'La contraseña debe tener al menos 6 caracteres.';
-    } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
-        $error = 'Por favor, ingresá un email válido.';
-    } elseif (!$nombreOk) {
-        $error = 'Ingresá tu Nombre (mínimo 2 letras).';
-    } elseif (!$apellidoOk) {
-        $error = 'Ingresá tu Apellido (mínimo 2 letras).';
-    } elseif (!$paisOk) {
-        $error = 'Ingresá tu País.';
-    } elseif (!$ciudadOk) {
-        $error = 'Ingresá tu Ciudad.';
-    } elseif (!$celOk) {
-        $error = 'Ingresá un número de Celular válido (mínimo 7 dígitos).';
-    } else {
-        $result = registerUserExtended(getPdo(), $_POST + ['email' => $email, 'password' => $password]);
-        if (!empty($result['success'])) {
-            $success = $result['message'] ?? 'Registro exitoso.';
-            $redirectUrl = 'verify_email.php?email=' . urlencode($email);
-            // MODO DEV: inyectamos el debug_code en la URL si existe
-            $debugCodeForUrl = null;
-            if (isDevEnvironment() && !empty($result['debug_code'])) {
-                $debugCodeForUrl = (string)$result['debug_code'];
-            }
-            if ($debugCodeForUrl && !str_contains($redirectUrl, 'debug_code=')) {
-                $redirectUrl .= '&debug_code=' . urlencode($debugCodeForUrl);
-            }
-            // Guardamos un flash para que verify_email lo muestre arriba
-            if (!empty($success)) {
-                if (session_status() === PHP_SESSION_NONE) session_start();
-                $_SESSION['flash_register_success'] = $success;
-            }
-            // 🚩 REDIRECCIÓN INMEDIATA PHP (no depende de JS ni caché HTML)
-            if (!headers_sent()) {
-                header('Location: ' . $redirectUrl, true, 302);
-                exit;
-            }
-            // Fallback raro: si ya hubo headers enviados, renderiza el HTML verde con JS fallback.
+        if ($password !== $confirm) {
+            $error = 'Las contraseñas no coinciden.';
+        } elseif (strlen($password) < 6) {
+            $error = 'La contraseña debe tener al menos 6 caracteres.';
+        } elseif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Por favor, ingresá un email válido.';
+        } elseif (!$nombreOk) {
+            $error = 'Ingresá tu Nombre (mínimo 2 letras).';
+        } elseif (!$apellidoOk) {
+            $error = 'Ingresá tu Apellido (mínimo 2 letras).';
+        } elseif (!$paisOk) {
+            $error = 'Ingresá tu País.';
+        } elseif (!$ciudadOk) {
+            $error = 'Ingresá tu Ciudad.';
+        } elseif (!$celOk) {
+            $error = 'Ingresá un número de Celular válido (mínimo 7 dígitos).';
         } else {
-            $error = $result['message'] ?? 'El email ya está registrado o hubo un error.';
+            $result = registerUserExtended(getPdo(), $_POST + ['email' => $email, 'password' => $password]);
+            if (!empty($result['success'])) {
+                $success = $result['message'] ?? 'Registro exitoso.';
+                $redirectUrl = 'verify_email.php?email=' . urlencode($email);
+                // MODO DEV: inyectamos el debug_code en la URL si existe
+                $debugCodeForUrl = null;
+                if (isDevEnvironment() && !empty($result['debug_code'])) {
+                    $debugCodeForUrl = (string)$result['debug_code'];
+                }
+                if ($debugCodeForUrl && !str_contains($redirectUrl, 'debug_code=')) {
+                    $redirectUrl .= '&debug_code=' . urlencode($debugCodeForUrl);
+                }
+                // Guardamos un flash para que verify_email lo muestre arriba
+                if (!empty($success)) {
+                    if (session_status() === PHP_SESSION_NONE) session_start();
+                    $_SESSION['flash_register_success'] = $success;
+                }
+                // 🚩 REDIRECCIÓN INMEDIATA PHP (no depende de JS ni caché HTML)
+                if (!headers_sent()) {
+                    header('Location: ' . $redirectUrl, true, 302);
+                    exit;
+                }
+                // Fallback raro: si ya hubo headers enviados, renderiza el HTML verde con JS fallback.
+            } else {
+                $error = $result['message'] ?? 'El email ya está registrado o hubo un error.';
+            }
         }
+    } catch (Throwable $e) {
+        $error = 'Error interno al crear la cuenta: ' . $e->getMessage()
+            . ' (File: ' . basename($e->getFile()) . ' · Linea: ' . $e->getLine() . ')';
     }
 }
 ?>
@@ -88,7 +148,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Crear Cuenta</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=25">
+    <link rel="stylesheet" href="assets/css/styles.css?v=26">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -442,7 +502,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=25"></script>
+    <script src="assets/js/app.js?v=26"></script>
 </body>
 
 </html>
