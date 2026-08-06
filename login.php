@@ -62,16 +62,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
                 }
             }
         }
-        // 🚩 REDIRECCIÓN INMEDIATA PHP a verify_email (no depende JS ni caché)
+        // 🚩 REDIRECCIÓN IRROMPIBLE TRIPLE
         $redirectVerify = 'verify_email.php?email=' . urlencode($unverifiedEmail);
         if ($debugCode && !str_contains($redirectVerify, 'debug_code=')) {
             $redirectVerify .= '&debug_code=' . urlencode($debugCode);
         }
         if (!headers_sent()) {
+            if (ob_get_length()) @ob_clean();
             header('Location: ' . $redirectVerify, true, 302);
+            // Payload contingencia por si proxy se come el 302
+            echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">'
+                .'<meta http-equiv="refresh" content="0; url='.htmlspecialchars($redirectVerify).'">'
+                .'<title>Redirigiendo a verificación...</title></head>'
+                .'<body style="margin:0; padding:40px; background:#fff7ed; font-family:Arial,sans-serif;">'
+                .'<div style="max-width:520px; margin:0 auto; padding:26px 28px; border-radius:18px; background:white; border:2px solid #f59e0b; box-shadow:0 10px 30px rgba(245,158,11,.15);">'
+                .'<h2 style="margin:0 0 10px; color:#92400e;">⚠️ Cuenta sin verificar · Redirigiendo...</h2>'
+                .'<p style="margin:0 0 18px; color:#0f172a;">Si no te redirige automáticamente en 3 segundos, clickea el botón:</p>'
+                .'<p style="text-align:center;"><a href="'.htmlspecialchars($redirectVerify).'" style="display:inline-block; background:linear-gradient(135deg,#b45309,#f59e0b); color:white; padding:12px 26px; border-radius:999px; text-decoration:none; font-weight:800;">➡️ Ingresar código de verificación</a></p>'
+                .'</div></body>'
+                .'<script>try{window.location.replace('.json_encode($redirectVerify).');}catch(e){location.href='.json_encode($redirectVerify).';}</script>'
+                .'</html>';
             exit;
         }
-        // Fallback raro: solo se llega acá si los headers ya fueron enviados.
+        // Headers enviados: fallback variables globales para head/body
+        $GLOBALS['LOGIN_REDIRECT_URL'] = $redirectVerify;
     } else {
         $error = $result['message'] ?? 'Email o contraseña incorrectos.';
     }
@@ -83,7 +97,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Iniciar Sesión</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=26">
+    <?php
+    // ===== FALLBACK HEAD: LOGIN_REDIRECT_URL (EMAIL_UNVERIFIED headers sent BOM case)
+    if (!empty($GLOBALS['LOGIN_REDIRECT_URL'])):
+        $r = (string)$GLOBALS['LOGIN_REDIRECT_URL'];
+    ?>
+    <meta http-equiv="refresh" content="0; url=<?= htmlspecialchars($r) ?>">
+    <script>
+        (function () {
+            try { window.location.replace(<?= json_encode($r) ?>); }
+            catch (e) { location.href = <?= json_encode($r) ?>; }
+        })();
+    </script>
+    <?php endif; ?>
+    <link rel="stylesheet" href="assets/css/styles.css?v=27">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -301,6 +328,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=26"></script>
+    <script src="assets/js/app.js?v=27"></script>
 </body>
 </html>

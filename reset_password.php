@@ -87,7 +87,7 @@ if ($email !== '' && isDevEnvironment() && $success === null && $error === null)
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Restablecer contraseña</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=26">
+    <link rel="stylesheet" href="assets/css/styles.css?v=27">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -497,6 +497,6 @@ if ($email !== '' && isDevEnvironment() && $success === null && $error === null)
         }
     })();
     </script>
-    <script src="assets/js/app.js?v=26"></script>
+    <script src="assets/js/app.js?v=27"></script>
 </body>
 </html>

@@ -125,12 +125,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (session_status() === PHP_SESSION_NONE) session_start();
                     $_SESSION['flash_register_success'] = $success;
                 }
-                // 🚩 REDIRECCIÓN INMEDIATA PHP (no depende de JS ni caché HTML)
+                // ============================================================
+                //  🚩 REDIRECCIÓN IRROMPIBLE TRIPLE (no depende de headers)
+                //  Capa 1: PHP header('Location') con ob_flush/exit
+                //  Capa 2: META HTTP-EQUIV refresh 0 seg
+                //  Capa 3: window.location.replace() JS + fallback location.href
+                //  Capa 4: Botón VISIBLE grande para click manual
+                // ============================================================
                 if (!headers_sent()) {
+                    if (ob_get_length()) @ob_clean();
                     header('Location: ' . $redirectUrl, true, 302);
+                    // Enviamos payload de contingencia por si el proxy se come el 302
+                    echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">'
+                        .'<meta http-equiv="refresh" content="0; url='.htmlspecialchars($redirectUrl).'">'
+                        .'<title>Redirigiendo...</title></head>'
+                        .'<body style="margin:0; padding:40px; background:#f0f9ff; font-family:Arial,sans-serif;">'
+                        .'<div style="max-width:520px; margin:0 auto; padding:26px 28px; border-radius:18px; background:white; border:2px solid #0ea5e9; box-shadow:0 10px 30px rgba(14,165,233,.15);">'
+                        .'<h2 style="margin:0 0 10px; color:#075985;">✅ Cuenta creada · Redirigiendo...</h2>'
+                        .'<p style="margin:0 0 18px; color:#0f172a;">Si no te redirige automáticamente en 3 segundos, clickea el botón:</p>'
+                        .'<p style="text-align:center;"><a href="'.htmlspecialchars($redirectUrl).'" style="display:inline-block; background:linear-gradient(135deg,#0f5f8c,#0ea5e9); color:white; padding:12px 26px; border-radius:999px; text-decoration:none; font-weight:800;">➡️ Ingresar código de verificación</a></p>'
+                        .'</div></body>'
+                        .'<script>try{window.location.replace('.json_encode($redirectUrl).');}catch(e){location.href='.json_encode($redirectUrl).';}</script>'
+                        .'</html>';
                     exit;
                 }
-                // Fallback raro: si ya hubo headers enviados, renderiza el HTML verde con JS fallback.
+                // HEADERS YA ENVIADOS (BOM / cache / output previo):
+                // Interrumpimos el render del formulario y mostramos solo el redirect
+                $GLOBALS['REGISTER_REDIRECT_URL'] = $redirectUrl;
+                $GLOBALS['REGISTER_REDIRECT_SUCCESS'] = $success;
             } else {
                 $error = $result['message'] ?? 'El email ya está registrado o hubo un error.';
             }
@@ -148,7 +170,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Crear Cuenta</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=26">
+    <?php
+    // ===== FALLBACK HEAD: si register.php YA envió headers y no pudo salir antes,
+    // inyectamos META refresh INMEDIATO + redirect JS EN EL HEAD.
+    if (!empty($GLOBALS['REGISTER_REDIRECT_URL'])):
+        $r = (string)$GLOBALS['REGISTER_REDIRECT_URL'];
+    ?>
+    <meta http-equiv="refresh" content="0; url=<?= htmlspecialchars($r) ?>">
+    <script>
+        (function () {
+            try { window.location.replace(<?= json_encode($r) ?>); }
+            catch (e) { location.href = <?= json_encode($r) ?>; }
+        })();
+    </script>
+    <?php endif; ?>
+    <link rel="stylesheet" href="assets/css/styles.css?v=27">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -502,7 +538,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=26"></script>
+    <script src="assets/js/app.js?v=27"></script>
 </body>
 
 </html>
