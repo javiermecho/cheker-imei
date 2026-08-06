@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 300" preserveAspectRatio="xMidYMid meet" role="img" aria-label="FULLCELUS Logo">
+  <defs>
+    <linearGradient id="innerBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#e8ecf0"/>
+      <stop offset="40%" stop-color="#f4f6f8"/>
+      <stop offset="100%" stop-color="#ffffff"/>
+    </linearGradient>
+    <linearGradient id="accentBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#16b6ff"/>
+      <stop offset="100%" stop-color="#00a2ff"/>
+    </linearGradient>
+  </defs>
+
+  <g>
+    <rect x="12" y="12" width="1376" height="276" rx="118" ry="118"
+          fill="url(#innerBg)"
+          stroke="url(#accentBlue)"
+          stroke-width="20"/>
+
+    <text x="50%" y="55%" text-anchor="middle" dominant-baseline="middle"
+          font-family="Impact, 'Arial Black', 'Helvetica Neue', Helvetica, sans-serif"
+          font-size="210"
+          font-weight="900"
+          letter-spacing="-3"
+          paint-order="stroke fill markers"
+          stroke="#ffffff"
+          stroke-width="8"
+          stroke-linejoin="round">
+      <tspan fill="#070707">FULL</tspan><tspan fill="url(#accentBlue)">CELUS</tspan>
+    </text>
+  </g>
+</svg>

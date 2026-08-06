@@ -1,7 +1,22 @@
 <?php
 declare(strict_types=1);
 
+session_start();
+
 require_once __DIR__ . '/config/config.php';
+require_once __DIR__ . '/src/helpers/auth.php';
+
+if (!isLoggedIn()) {
+    header('Location: login.php');
+    exit;
+}
+
+$pdo = getPdo();
+if (!isAdmin($pdo, (int)getCurrentUserId())) {
+    http_response_code(403);
+    die('<h1 style="font-family:Arial,sans-serif;margin:40px;">403 - Acceso denegado</h1><p style="font-family:Arial,sans-serif;margin:0 40px;">Necesitas permisos de administrador para acceder a esta sección. Volvé al <a href="index.php">Inicio</a>.</p>');
+}
+
 require_once __DIR__ . '/import_tacs_improved.php';
 
 global $PRESETS;

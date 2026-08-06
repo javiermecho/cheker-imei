@@ -1,35 +1,30 @@
-# === Archivos temporales PHP ===
-*.log
-*.tmp
-*.bak
-*.swp
-
-# === Archivos de entorno y configuración sensible ===
-.env
-.env.local
-
-# === Datos subidos o importados temporalmente ===
-/database/_temp_preview_*.csv
-/database/*.csv  # Si quieres mantener el schema.sql, usa el ! de abajo
-!/database/schema.sql
-
-# === Datos de sesión/cache ===
-session/*
-!session/.gitkeep
-
-# === Editor / IDE ===
-.idea/
+# Entorno
 .vscode/
-*.sublime-project
-*.sublime-workspace
+.idea/
 .DS_Store
 Thumbs.db
+*.log
 
-# === XAMPP / logs locales ===
-xampp/
-apache/logs/
-mysql/data/
+# Binarios / comprimidos (NO subir al repo)
+*.rar
+*.zip
+*.7z
+*.tar
+*.gz
 
-# === Backup SQL locales (no subir backups de BD) ===
+# CSV datasets de backup / temporales (el principal mobiles_data.csv SÍ se versiona)
+phone_dataset .csv
+phone_dataset*.csv
+*_backup.csv
+
+# Scripts temporales / diagnóstico locales
+test*.php
+debug*.php
+diagnostico_*.php
+luhn_debug.php
+check_db.php
+reset_counter.php
+setup_admin_javier.php
+setup_db_configurator.php
+database/*.sql
 *.sql
-!/database/schema.sql  # Solo se permite el schema inicial
