@@ -222,7 +222,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         })();
     </script>
     <?php endif; ?>
-    <link rel="stylesheet" href="assets/css/styles.css?v=28">
+    <link rel="stylesheet" href="assets/css/styles.css?v=29">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -434,13 +434,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 <label class="field-label" for="nombre">Nombre *</label>
                                 <input class="input input-pill" type="text" id="nombre" name="nombre" required
                                     value="<?= htmlspecialchars($defaults['nombre']) ?>"
-                                    placeholder="Ej: Javier" maxlength="80" style="width:100%">
+                                    placeholder="Ej: Steve" maxlength="80" style="width:100%">
                             </div>
                             <div>
                                 <label class="field-label" for="apellido">Apellido *</label>
                                 <input class="input input-pill" type="text" id="apellido" name="apellido" required
                                     value="<?= htmlspecialchars($defaults['apellido']) ?>"
-                                    placeholder="Ej: Mecho" maxlength="80" style="width:100%">
+                                    placeholder="Ej: Jobs" maxlength="80" style="width:100%">
                             </div>
                         </div>
 
@@ -576,7 +576,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=28"></script>
+    <script src="assets/js/app.js?v=29"></script>
 </body>
 
 </html>

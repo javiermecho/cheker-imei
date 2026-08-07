@@ -1,89 +1,163 @@
 <?php
 
 declare(strict_types=1);
+
+// 🩺 GLOBAL TRY/CATCH FATAL ERROR HANDLER: no mas pantalla blanca 500
+set_error_handler(function ($severity, $message, $file, $line) {
+    if (!(error_reporting() & $severity)) return;
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+register_shutdown_function(function () {
+    $err = error_get_last();
+    if ($err && in_array($err['type'], [E_ERROR, E_PARSE, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        if (headers_sent()) {
+            echo '<div style="margin:24px; padding:18px 20px; border-radius:14px; background:#fef2f2; border:2px solid #ef4444; color:#7f1d1d; font-family:Arial,system-ui,sans-serif;">
+                <div style="font-weight:900; font-size:1rem; margin-bottom:8px;">❌ Error fatal (verify_email)</div>
+                <div style="font-family:Consolas,monospace; background:white; padding:10px 12px; border-radius:8px; white-space:pre-wrap; word-break:break-word;">'
+                . htmlspecialchars($err['message']) . "\n\nFile: " . htmlspecialchars($err['file']) . " · Linea: " . (int)$err['line'] .
+                '</div></div>';
+        } else {
+            header($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1', true, 200);
+            header('Content-Type: text/html; charset=UTF-8');
+            echo '<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>Error verify_email</title></head>
+            <body style="background:#f8fafc; margin:0; padding:24px;">
+            <div style="max-width:760px; margin:0 auto; padding:18px 20px; border-radius:14px; background:#fef2f2; border:2px solid #ef4444; color:#7f1d1d; font-family:Arial,system-ui,sans-serif;">
+                <div style="font-weight:900; font-size:1.1rem; margin-bottom:8px;">❌ Error fatal en verificación de email</div>
+                <div style="font-family:Consolas,monospace; background:white; padding:10px 12px; border-radius:8px; white-space:pre-wrap; word-break:break-word;">'
+                . htmlspecialchars($err['message']) . "\n\nFile: " . htmlspecialchars($err['file']) . " · Linea: " . (int)$err['line'] .
+                '</div>
+                <div style="margin-top:14px;"><a href="index.php" style="display:inline-block; background:#0f5f8c; color:white; padding:8px 16px; border-radius:999px; text-decoration:none; font-weight:700;">← Volver al inicio</a></div>
+            </div></body></html>';
+        }
+    }
+});
+
 session_start();
 
+// DOUBLE REQUIRE SAFE + FALLBACK INLINE helpers (desincronizacion cache OPcache Hostinger)
+require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/config/config.php';
 require_once __DIR__ . '/src/helpers/auth.php';
+require_once __DIR__ . '/src/helpers/auth.php';
 
-$error = null;
-$success = null;
-$notice = null;
-$email = trim((string)($_GET['email'] ?? $_POST['email'] ?? ''));
-
-if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-    $error = 'Email inválido en la URL. Volvé a registrarte.';
+if (!function_exists('appConfig')) {
+    function appConfig(): array
+    {
+        static $cfg = null;
+        if ($cfg !== null) return $cfg;
+        $cfg = require __DIR__ . '/config/config.php';
+        return is_array($cfg) ? $cfg : [];
+    }
 }
-
-$pdo = getPdo();
-
-// Leer flash de bienvenida si viene de register.php
-$flashRegisterOk = null;
-if (session_status() === PHP_SESSION_NONE) session_start();
-if (!empty($_SESSION['flash_register_success'])) {
-    $flashRegisterOk = (string)$_SESSION['flash_register_success'];
-    unset($_SESSION['flash_register_success']);
-}
-
-// 1) Reenviar código? POST accion=resend
-$debugCode = null;
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend' && $email !== '') {
-    $r = resendVerificationCode($pdo, $email);
-    if (!empty($r['success'])) {
-        $notice = $r['message'];
-        if (isDevEnvironment() && !empty($r['debug_code'])) {
-            $debugCode = (string)$r['debug_code'];
+if (!function_exists('isDevEnvironment')) {
+    function isDevEnvironment(): bool
+    {
+        $localhost = in_array(strtolower($_SERVER['HTTP_HOST'] ?? ''), ['localhost', '127.0.0.1', 'localhost:8080', 'localhost:8000'], true);
+        if ($localhost) return true;
+        if (function_exists('appConfig')) {
+            try {
+                $cfg = appConfig();
+                $env = $cfg['app']['environment'] ?? 'prod';
+                return strtolower(trim((string)$env)) !== 'prod' && strtolower(trim((string)$env)) !== 'production';
+            } catch (Throwable $e) {
+                unset($e);
+            }
         }
-    } else {
-        $error = $r['message'] ?? 'Error al reenviar.';
+        return false;
+    }
+}
+if (!function_exists('safe_mb_strlen')) {
+    function safe_mb_strlen(?string $s): int
+    {
+        $s = (string)$s;
+        if (function_exists('mb_strlen')) return mb_strlen($s, 'UTF-8');
+        return strlen($s);
     }
 }
 
-// 2) Verificar código? POST code1..6
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'verify' && $email !== '') {
-    $code = implode('', array_map(function ($i) {
-        return trim((string)($_POST['code' . $i] ?? ''));
-    }, range(1, 6)));
-    if (strlen($code) === 6 && ctype_digit($code)) {
-        $res = verifyEmailCode($pdo, $email, $code);
-        if (!empty($res['success'])) {
-            $success = $res['message'] ?? 'Verificación OK.';
-            // Auto login (opcional): si el usuario recien se registro, podemos iniciar sesion automaticamente.
-            if (isset($res['user_id']) && $res['user_id'] > 0) {
-                $u = getUserByEmail($pdo, $email);
-                if ($u) {
-                    $_SESSION['user_id'] = (int)$u['id'];
-                    $_SESSION['user_email'] = (string)$u['email'];
-                    $_SESSION['user_role'] = (string)($u['role'] ?? 'user');
-                    $_SESSION['user_email_verified'] = 1;
-                }
+try {
+    $error = null;
+    $success = null;
+    $notice = null;
+    $email = trim((string)($_GET['email'] ?? $_POST['email'] ?? ''));
+
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $error = 'Email inválido en la URL. Volvé a registrarte.';
+    }
+
+    $pdo = getPdo();
+
+    // Leer flash de bienvenida si viene de register.php
+    $flashRegisterOk = null;
+    if (session_status() === PHP_SESSION_NONE) session_start();
+    if (!empty($_SESSION['flash_register_success'])) {
+        $flashRegisterOk = (string)$_SESSION['flash_register_success'];
+        unset($_SESSION['flash_register_success']);
+    }
+
+    // 1) Reenviar código? POST accion=resend
+    $debugCode = null;
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'resend' && $email !== '') {
+        $r = resendVerificationCode($pdo, $email);
+        if (!empty($r['success'])) {
+            $notice = $r['message'];
+            if (isDevEnvironment() && !empty($r['debug_code'])) {
+                $debugCode = (string)$r['debug_code'];
             }
         } else {
-            $error = $res['message'] ?? 'Código incorrecto.';
+            $error = $r['message'] ?? 'Error al reenviar.';
         }
-    } else {
-        $error = 'Ingresá los 6 dígitos completos del código numérico.';
     }
-}
 
-// Ver si el email ya está verificado
-if ($email !== '' && $error === null && $success === null) {
-    $user = getUserByEmail($pdo, $email);
-    if (!$user) {
-        $error = 'Email no encontrado. Volvé a registrarte.';
-    } elseif ((int)($user['email_verified'] ?? 0) === 1) {
-        $success = '✅ Tu cuenta ya se encuentra verificada. Podés iniciar sesión.';
-    } else {
-        // En modo DEV, mostramos el código actual directamente de la tabla
-        if (isDevEnvironment()) {
-            $getDebug = trim((string)($_GET['debug_code'] ?? ''));
-            if (strlen($getDebug) === 6 && ctype_digit($getDebug)) {
-                $debugCode = $getDebug;
-            } elseif (!empty($user['verification_code']) && ctype_digit((string)$user['verification_code']) && strlen((string)$user['verification_code']) === 6) {
-                $debugCode = (string)$user['verification_code'];
+    // 2) Verificar código? POST code1..6
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'verify' && $email !== '') {
+        $code = implode('', array_map(function ($i) {
+            return trim((string)($_POST['code' . $i] ?? ''));
+        }, range(1, 6)));
+        if (strlen($code) === 6 && ctype_digit($code)) {
+            $res = verifyEmailCode($pdo, $email, $code);
+            if (!empty($res['success'])) {
+                $success = $res['message'] ?? 'Verificación OK.';
+                // Auto login (opcional): si el usuario recien se registro, podemos iniciar sesion automaticamente.
+                if (isset($res['user_id']) && $res['user_id'] > 0) {
+                    $u = getUserByEmail($pdo, $email);
+                    if ($u) {
+                        $_SESSION['user_id'] = (int)$u['id'];
+                        $_SESSION['user_email'] = (string)$u['email'];
+                        $_SESSION['user_role'] = (string)($u['role'] ?? 'user');
+                        $_SESSION['user_email_verified'] = 1;
+                    }
+                }
+            } else {
+                $error = $res['message'] ?? 'Código incorrecto.';
+            }
+        } else {
+            $error = 'Ingresá los 6 dígitos completos del código numérico.';
+        }
+    }
+
+    // Ver si el email ya está verificado
+    if ($email !== '' && $error === null && $success === null) {
+        $user = getUserByEmail($pdo, $email);
+        if (!$user) {
+            $error = 'Email no encontrado. Volvé a registrarte.';
+        } elseif ((int)($user['email_verified'] ?? 0) === 1) {
+            $success = '✅ Tu cuenta ya se encuentra verificada. Podés iniciar sesión.';
+        } else {
+            // En modo DEV, mostramos el código actual directamente de la tabla
+            if (isDevEnvironment()) {
+                $getDebug = trim((string)($_GET['debug_code'] ?? ''));
+                if (strlen($getDebug) === 6 && ctype_digit($getDebug)) {
+                    $debugCode = $getDebug;
+                } elseif (!empty($user['verification_code']) && ctype_digit((string)$user['verification_code']) && strlen((string)$user['verification_code']) === 6) {
+                    $debugCode = (string)$user['verification_code'];
+                }
             }
         }
     }
+} catch (Throwable $e) {
+    $error = 'Error interno en verificación: ' . $e->getMessage()
+        . ' (File: ' . basename($e->getFile()) . ' · Linea: ' . $e->getLine() . ')';
 }
 ?>
 <!DOCTYPE html>
@@ -93,7 +167,7 @@ if ($email !== '' && $error === null && $success === null) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Verificar Email</title>
-    <link rel="stylesheet" href="assets/css/styles.css?v=28">
+    <link rel="stylesheet" href="assets/css/styles.css?v=29">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -364,7 +438,7 @@ if ($email !== '' && $error === null && $success === null) {
         }
     })();
     </script>
-    <script src="assets/js/app.js?v=28"></script>
+    <script src="assets/js/app.js?v=29"></script>
 </body>
 
 </html>

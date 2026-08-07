@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
         })();
     </script>
     <?php endif; ?>
-    <link rel="stylesheet" href="assets/css/styles.css?v=28">
+    <link rel="stylesheet" href="assets/css/styles.css?v=29">
     <script>
         (function () {
             try { var t = localStorage.getItem('theme') || 'light'; document.documentElement.setAttribute('data-theme', t); }
@@ -358,6 +358,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'login
             </section>
         </div>
     </main>
-    <script src="assets/js/app.js?v=28"></script>
+    <script src="assets/js/app.js?v=29"></script>
 </body>
 </html>

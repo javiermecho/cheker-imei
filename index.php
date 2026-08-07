@@ -256,7 +256,7 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FULLCELUS · Consulta IMEI y Modelos</title>
     <meta name="description" content="FULLCELUS - Valida IMEI, consulta marca, modelo y ficha técnica desde tu base de datos de TACs. Genera variantes de teléfonos y accede a la base PRO.">
-    <link rel="stylesheet" href="assets/css/styles.css?v=28">
+    <link rel="stylesheet" href="assets/css/styles.css?v=29">
     <script>
         // Script preventivo para evitar el "flash" blanco en modo oscuro
         (function () {
@@ -666,7 +666,7 @@ $variantValue = $result['variant'] ?? ($result['submitted'] ? 'No informada' : '
         </div>
     </main>
 
-    <script src="assets/js/app.js?v=28"></script>
+    <script src="assets/js/app.js?v=29"></script>
 </body>
 
 </html>
